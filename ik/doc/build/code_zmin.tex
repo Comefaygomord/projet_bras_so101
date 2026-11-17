@@ -1,0 +1,13 @@
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=94,stepnumber=1,frame=leftline,framerule=1.2pt,rulecolor=\color{gris},fontsize=\scriptsize,numbersep=6pt,xleftmargin=4mm]
+\PY{k}{def}\PY{+w}{ }\PY{n+nf}{z\PYZus{}min}\PY{p}{(}\PY{n+nb+bp}{self}\PY{p}{,} \PY{n}{pas6}\PY{p}{)}\PY{p}{:}
+\PY{+w}{    }\PY{l+s+sd}{\PYZdq{}\PYZdq{}\PYZdq{}(z le plus bas du bras hors base, en m ; lien concerné).\PYZdq{}\PYZdq{}\PYZdq{}}
+    \PY{n}{T} \PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{poses\PYZus{}liens}\PY{p}{(}\PY{n}{pas6}\PY{p}{)}
+    \PY{n}{best} \PY{o}{=} \PY{p}{(}\PY{n}{np}\PY{o}{.}\PY{n}{inf}\PY{p}{,} \PY{k+kc}{None}\PY{p}{)}
+    \PY{k}{for} \PY{n}{l}\PY{p}{,} \PY{n}{P} \PY{o+ow}{in} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{sommets}\PY{o}{.}\PY{n}{items}\PY{p}{(}\PY{p}{)}\PY{p}{:}
+        \PY{k}{if} \PY{n}{l} \PY{o}{==} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{scene}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{root}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]}\PY{p}{:}
+            \PY{k}{continue}
+        \PY{n}{z} \PY{o}{=} \PY{p}{(}\PY{n}{P} \PY{o}{@} \PY{n}{T}\PY{p}{[}\PY{n}{l}\PY{p}{]}\PY{p}{[}\PY{p}{:}\PY{l+m+mi}{3}\PY{p}{,} \PY{p}{:}\PY{l+m+mi}{3}\PY{p}{]}\PY{o}{.}\PY{n}{T} \PY{o}{+} \PY{n}{T}\PY{p}{[}\PY{n}{l}\PY{p}{]}\PY{p}{[}\PY{p}{:}\PY{l+m+mi}{3}\PY{p}{,} \PY{l+m+mi}{3}\PY{p}{]}\PY{p}{)}\PY{p}{[}\PY{p}{:}\PY{p}{,} \PY{l+m+mi}{2}\PY{p}{]}\PY{o}{.}\PY{n}{min}\PY{p}{(}\PY{p}{)}
+        \PY{k}{if} \PY{n}{z} \PY{o}{\PYZlt{}} \PY{n}{best}\PY{p}{[}\PY{l+m+mi}{0}\PY{p}{]}\PY{p}{:}
+            \PY{n}{best} \PY{o}{=} \PY{p}{(}\PY{n+nb}{float}\PY{p}{(}\PY{n}{z}\PY{p}{)}\PY{p}{,} \PY{n}{l}\PY{p}{)}
+    \PY{k}{return} \PY{n}{best}
+\end{Verbatim}

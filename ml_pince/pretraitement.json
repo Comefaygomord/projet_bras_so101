@@ -1,0 +1,56 @@
+{
+  "description": "Paramètres FIXES du prétraitement des images (ne pas modifier : ce sont ceux du dataset d'entraînement).",
+  "image_brute": [
+    640,
+    480
+  ],
+  "taille_cadre": {
+    "dessus": [
+      240,
+      169
+    ],
+    "cote": [
+      491,
+      206
+    ]
+  },
+  "cadres_sessions": {
+    "dessus": {
+      "session_2026-11-13_21h10": [
+        232,
+        71
+      ],
+      "session_2026-11-14_10h35": [
+        232,
+        69
+      ]
+    },
+    "cote": {
+      "session_2026-11-13_21h10": [
+        114,
+        225
+      ],
+      "session_2026-11-14_10h35": [
+        119,
+        234
+      ]
+    }
+  },
+  "filigranes": [
+    {
+      "nom": "W1",
+      "masque": "dataset_ml/refs/filigrane_W1_masque.png",
+      "opacite": 0.5463729500770569,
+      "session_observee": "session_2026-11-13_21h10",
+      "texte": "fin de « using droidcam.app » (session du 13)"
+    },
+    {
+      "nom": "W2",
+      "masque": "dataset_ml/refs/filigrane_W2_masque.png",
+      "opacite": 0.41508135199546814,
+      "session_observee": "session_2026-11-14_10h35",
+      "texte": "« g droidcam.app » (session du 14)"
+    }
+  ],
+  "source": "recadrer.py (cadres) + augmenter.py (filigranes) : scripts de création du dataset, aujourd'hui supprimés ; opacités recalculées à l'identique et masques vérifiés"
+}

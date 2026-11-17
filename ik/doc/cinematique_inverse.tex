@@ -1,0 +1,512 @@
+\documentclass[11pt,a4paper]{article}
+% Compilé par construire_pdf.py (XeLaTeX). Les nombres viennent de build/valeurs.tex, les figures de build/fig_*.pdf,
+% les extraits de code sont tirés DIRECTEMENT des fichiers source (build/code_*.tex).
+\usepackage{fontspec}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx,float,booktabs,fancyvrb,framed}
+\usepackage[dvipsnames]{xcolor}
+\usepackage[a4paper,margin=2.0cm]{geometry}
+\usepackage[colorlinks=true,linkcolor=NavyBlue,urlcolor=NavyBlue,citecolor=NavyBlue]{hyperref}
+\setmainfont{Latin Modern Roman}
+\setmonofont{Consolas}[Scale=0.92]
+\definecolor{gris}{gray}{0.55}
+\definecolor{fondencadre}{RGB}{243,246,250}
+\input{build/pygments.tex}
+\input{build/valeurs.tex}
+\frenchspacing
+\renewcommand{\contentsname}{Table des matières}
+\renewcommand{\figurename}{Figure}
+\renewcommand{\tablename}{Tableau}
+\renewcommand{\abstractname}{Résumé}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\vect}[1]{\boldsymbol{#1}}
+\newcommand{\fichier}[1]{\texttt{#1}}
+\newenvironment{encadre}{\def\FrameCommand{\fboxsep=8pt\colorbox{fondencadre}}\MakeFramed{\advance\hsize-\width\FrameRestore}}{\endMakeFramed}
+\newcommand{\source}[1]{\par\vspace{-2pt}{\footnotesize\color{gris}\hfill Extrait de \fichier{#1}}\par}
+\setlength{\parskip}{4pt}
+
+\title{\textbf{Cinématique inverse et saisie\\pour le bras SO-101}\\[4pt]
+\large Modèle géométrique, résolution sous contraintes, trajectoires et serrage contrôlé}
+\author{Projet \fichier{projet\_bras\_so101} --- dossier \fichier{ik/}}
+\date{16 novembre 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Ce document décrit le moteur qui transforme une \emph{prédiction} du réseau de neurones --- la position du bout du
+servo~5, la direction des doigts et l'orientation des mâchoires, $[x,y,z,d_x,d_y,d_z,u_x,u_y,u_z]$ --- en un
+mouvement complet du bras réel : vérification
+que la cible est atteignable dans les butées, calcul des six positions de servos, contrôle de non-collision avec la
+table pince ouverte, approche douce puis descente en ligne droite, fermeture de la pince jusqu'à un seuil de
+résistance, retour à la pose d'origine de la collecte et relâchement. On présente d'abord les mathématiques
+(transformations homogènes, cinématique directe, moindres carrés sous bornes, profil \emph{minimum jerk},
+asservissement en position), puis leur traduction dans le code, avec des extraits tirés directement des fichiers.
+Les résultats sont validés sur les 100 prises du dataset et sur une saisie simulée.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+%=====================================================================================================
+\section{Le problème}
+Le réseau de neurones regarde deux photos (dessus, côté) et prédit
+\begin{equation}
+  \vect{c} = [\,\underbrace{x,\;y,\;z}_{\vect p\ (\mathrm{mm})},\;\underbrace{d_x,\;d_y,\;d_z}_{\vect d,\ \|\vect d\|=1},\;
+  \underbrace{u_x,\;u_y,\;u_z}_{\vect u,\ \|\vect u\|=1,\ \vect u\perp\vect d}\,],
+\end{equation}
+où, dans le repère de la base (axe $z$ vertical, $+x$ devant le bras) :
+\begin{itemize}
+  \item $\vect p$ est l'origine de la pièce de pince (le bout de l'arbre du servo~5, sur l'axe du poignet) ;
+  \item $\vect d$ est la direction dans laquelle pointent les doigts ;
+  \item $\vect u$ est la direction qui va de la mâchoire fixe vers la mâchoire mobile. C'est elle qui dit comment les
+        mâchoires sont \emph{tournées} autour de $\vect d$, donc la position du poignet roll.
+\end{itemize}
+Le couple $(\vect d,\vect u)$ donne l'orientation \emph{complète} de la pince (section~\ref{sec:cible}).
+L'ouverture de la pince n'est volontairement \emph{pas} prédite.
+
+Le moteur doit répondre à quatre questions, dans cet ordre, \emph{avant} de bouger quoi que ce soit :
+\begin{enumerate}
+  \item la cible est-elle atteignable, compte tenu des butées réelles des servos ?
+  \item si oui, quelles positions des six servos la réalisent (cinématique inverse) ?
+  \item la pince, ouverte d'environ $60^\circ$, toucherait-elle la table dans cette position ou en chemin ?
+  \item quel chemin suivre, le plus « élégant » possible (rectiligne quand c'est possible) ?
+\end{enumerate}
+Puis il exécute : approche, descente, serrage jusqu'à une résistance donnée, retour à l'origine, attente de
+$3$~s et relâchement de tous les moteurs.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\linewidth]{build/fig_bras.pdf}
+  \caption{Vue de côté, dans le plan vertical du bras, pour la prise \fichier{prise\_0050} : sommets des pièces
+  (gris) placés par la cinématique directe, origines des repères successifs (bleu), cible $\vect p$ et direction
+  $\vect d$, point d'approche $\vect p_a$ et chemin planifié (vert). La droite noire est la table.}
+  \label{fig:bras}
+\end{figure}
+
+%=====================================================================================================
+\section{Modèle géométrique du bras}
+\subsection{Des pas du servo aux angles}
+Chaque servo STS3215 mesure sa position en \emph{pas} : $4096$ pas par tour. La calibration de la collecte écrit
+un \emph{offset} tel que $2048$ corresponde au milieu entre les deux butées mécaniques que tu as mesurées. Le modèle
+3D (URDF) a sa propre convention d'angle ; on passe de l'une à l'autre par
+\begin{equation}
+  q_i \;=\; (\text{pas}_i - 2048)\cdot\frac{2\pi}{4096} \;+\; m_i ,
+  \label{eq:pasq}
+\end{equation}
+où $m_i$ est le milieu, \emph{dans le modèle 3D}, entre les deux butées de l'articulation $i$. Ces milieux ont été
+calculés en faisant tourner chaque pièce de tes STL jusqu'à collision (fichier \fichier{analyse\_butees.py}).
+Les signes valent $+1$ pour les six servos (vérifié par la cohérence avec la table et sur les photos).
+
+\input{build/code_pasq.tex}
+\source{\srcPasq}
+
+\subsection{Transformations homogènes}
+Une pose rigide (rotation $R\in SO(3)$, translation $\vect t\in\R^3$) est représentée par une matrice $4\times4$
+\begin{equation}
+  T=\begin{pmatrix} R & \vect t\\ \vect 0^\top & 1\end{pmatrix},\qquad
+  T\begin{pmatrix}\vect x\\1\end{pmatrix}=\begin{pmatrix}R\vect x+\vect t\\1\end{pmatrix}.
+\end{equation}
+Composer deux poses revient à multiplier les matrices. L'URDF donne, pour chaque articulation, une transformation
+fixe $T_{\text{origin}}$ (translation $\mathrm{xyz}$ et rotation $R=R_z(\psi)R_y(\theta)R_x(\phi)$ à partir des angles
+$\mathrm{rpy}$), puis une rotation d'angle $q$ autour d'un axe unitaire $\hat{\vect a}$.
+
+\paragraph{Formule de Rodrigues.} La rotation d'angle $q$ autour de $\hat{\vect a}$ s'écrit
+\begin{equation}
+  R(\hat{\vect a},q)=I+\sin q\,K+(1-\cos q)\,K^2,\qquad
+  K=\begin{pmatrix}0&-a_z&a_y\\ a_z&0&-a_x\\ -a_y&a_x&0\end{pmatrix},
+\end{equation}
+où $K$ est la matrice du produit vectoriel ($K\vect v=\hat{\vect a}\times\vect v$). Elle s'obtient en décomposant un
+vecteur en sa partie parallèle à l'axe (inchangée) et sa partie perpendiculaire (tournée dans le plan).
+
+\input{build/code_rodrigues.tex}
+\source{\srcRodrigues}
+
+\subsection{Cinématique directe et cible}\label{sec:cible}
+La pose de la pièce de pince dans le repère de la base est le produit, le long de la chaîne
+base $\to$ épaule $\to$ bras $\to$ avant-bras $\to$ poignet $\to$ pince :
+\begin{equation}
+  T(\vect q)=\prod_{i=1}^{5} T_{\text{origin},i}\;R(\hat{\vect a}_i,q_i).
+  \label{eq:fk}
+\end{equation}
+La cible se lit directement dans cette matrice. $\vect p$ est la colonne de translation. L'axe $z$ du repère de
+pince est orienté vers le servo, donc les doigts pointent selon $-\vect z$. L'axe $x$ du repère va de la mâchoire
+fixe vers la mâchoire mobile (vérifié sur les STL : centre de la mâchoire fixe à $x\approx-13$~mm, de la mâchoire
+mobile à $x\approx+20$~mm ; la charnière de la mâchoire mobile est parallèle à $y$) :
+\begin{equation}
+  \vect p(\vect q)=T_{[1:3,\,4]},\qquad \vect d(\vect q)=-T_{[1:3,\,3]},\qquad \vect u(\vect q)=T_{[1:3,\,1]}.
+\end{equation}
+
+\paragraph{Pourquoi deux vecteurs et pas un angle de roll ?} Une rotation 3D a trois degrés de liberté. $\vect d$ en
+fixe deux, la rotation autour de $\vect d$ est le troisième. On pourrait la donner par un angle $\theta$, mais un
+angle est \emph{discontinu} : $+179^\circ$ et $-179^\circ$ sont deux orientations voisines, mais deux nombres très
+éloignés, ce qui gêne un réseau de neurones. Les deux premières colonnes d'une matrice de rotation, elles, varient
+continûment : c'est la représentation « 6D » de l'orientation (Zhou et al., 2019). La troisième colonne s'en déduit
+par $\vect z\times\vect x$.
+
+\paragraph{Remettre une prédiction en forme (Gram-Schmidt).} Le réseau sort neuf nombres quelconques : $\hat{\vect d}$
+n'est pas exactement unitaire et $\hat{\vect u}$ pas exactement perpendiculaire à $\hat{\vect d}$. On garde la
+direction $\hat{\vect d}$ (la plus importante) et on corrige $\hat{\vect u}$ en lui retirant sa composante le long de
+$\hat{\vect d}$ :
+\begin{equation}
+  \vect d=\frac{\hat{\vect d}}{\|\hat{\vect d}\|},\qquad
+  \vect u=\frac{\hat{\vect u}-(\hat{\vect u}\cdot\vect d)\,\vect d}{\big\|\hat{\vect u}-(\hat{\vect u}\cdot\vect d)\,\vect d\big\|}.
+  \label{eq:gs}
+\end{equation}
+C'est ce que fait \fichier{Normaliseur.decoder} (\fichier{donnees.py}) avant de rendre une prédiction.
+
+\input{build/code_ortho.tex}
+\source{\srcOrtho}
+Le code calcule (\ref{eq:fk}) pour $N$ poses à la fois (multiplications de matrices $N\times4\times4$ avec
+\fichier{numpy}).
+
+\input{build/code_fk.tex}
+\source{\srcFk}
+
+%=====================================================================================================
+\section{Cinématique inverse}
+\subsection{Le problème se coupe en deux}
+La cible impose $6$ contraintes scalaires : $3$ pour $\vect p$, $2$ pour $\vect d$ (un vecteur unitaire a deux
+degrés de liberté) et $1$ pour $\vect u$ (unitaire et perpendiculaire à $\vect d$ : il ne lui reste qu'un angle autour
+de $\vect d$). Cinq articulations agissent sur elles, mais pas toutes sur les mêmes :
+
+\begin{encadre}
+\textbf{Le poignet roll ne change ni $\vect p$ ni $\vect d$ : il ne fait tourner que $\vect u$.}
+
+\emph{Pourquoi.} Dans l'URDF, le joint \fichier{wrist\_roll} a pour origine celle de \fichier{gripper\_link} et pour
+axe son axe $\vect z$. Donc $\vect p$ (l'origine) est \emph{sur} l'axe du roll, et $\vect d=-\vect z$ \emph{est}
+la direction de cet axe. Tourner le roll d'un angle $\varphi$ applique $R(\vect z,\varphi)$ autour de la droite
+passant par $\vect p$ :
+\begin{itemize}
+  \item un point de l'axe ne bouge pas : $\vect p\mapsto\vect p$ ;
+  \item la direction de l'axe ne bouge pas : $R(\vect z,\varphi)\,\vect z=\vect z$, donc $\vect d\mapsto\vect d$ ;
+  \item un vecteur perpendiculaire à l'axe tourne de $\varphi$ (Rodrigues avec $\vect z\cdot\vect u=0$) :
+        $\vect u\mapsto\cos\varphi\,\vect u+\sin\varphi\,(\vect z\times\vect u)$.
+\end{itemize}
+\emph{Contrôle sur le modèle} (10 prises, roll $+900$ pas $=\rollPasDeg^\circ$) :
+$\max\lVert\Delta\vect p\rVert=\rollEcartP$~mm, $\max\lVert\Delta\vect d\rVert=\rollEcartD$, angle de rotation de
+$\vect u=\rollEcartU^\circ$, comme prévu.
+
+C'est pour cette raison que le roll était invisible dans l'ancienne cible $[\vect p,\vect d]$, et que $\vect u$ a été
+ajouté : c'est la seule partie de la cible qui dépend du roll.
+\end{encadre}
+
+Le problème est donc \emph{découplé} exactement :
+\begin{enumerate}
+  \item $(\vect p,\vect d)$ : 5 contraintes, 4 servos (base, épaule, coude, poignet flex) ; moindres carrés
+        (section~\ref{sec:ls}) ;
+  \item $\vect u$ : 1 contrainte, 1 servo (roll), une fois les 4 premiers fixés ; formule directe
+        (section~\ref{sec:roll}).
+\end{enumerate}
+
+\subsection{Pourquoi $(\vect p,\vect d)$ n'a pas, en général, de solution exacte}
+
+De plus, l'épaule, le coude et le poignet (flexion) ont des axes parallèles : le bras évolue dans un plan vertical,
+tourné par la base, et l'axe du poignet roll est dans ce plan. La direction $\vect d$ est donc \emph{contenue dans le
+plan du bras} : mesuré sur les 100 prises, l'angle entre $\vect d$ et ce plan vaut au plus \dPlanMax$^\circ$. Une
+prédiction bruitée ne vérifie en général pas cette contrainte : il n'existe alors aucune solution exacte, et on
+cherche \emph{la pose la plus proche}.
+
+\subsection{Formulation en moindres carrés sous bornes}\label{sec:ls}
+Les inconnues sont les positions $\vect x=(\text{pas}_1,\dots,\text{pas}_4)$ ; le roll et la pince sont fixés à
+part (ils ne changent pas $\vect p$ ni $\vect d$). On minimise
+\begin{equation}
+  F(\vect x)=\sum_{k=1}^{3}\Big(\frac{p_k(\vect x)-p^\star_k}{1\ \mathrm{mm}}\Big)^2
+  +\sum_{k=1}^{3}\Big(\big(d_k(\vect x)-d^\star_k\big)\cdot\frac{180}{\pi}\cdot w\Big)^2,
+  \qquad \ell_i\le x_i\le u_i ,
+  \label{eq:ls}
+\end{equation}
+avec $w=0{,}3$ : un degré d'écart de direction « coûte » autant que $0{,}3$~mm d'écart de position. La
+\emph{position est prioritaire}, ce qui est logique pour aller toucher un objet. Les bornes $[\ell_i,u_i]$ sont les
+limites de ta calibration (tes butées réelles), resserrées de $20$ pas ($\approx1{,}8^\circ$) par sécurité. Les
+contraintes sont donc respectées \emph{par construction} : le solveur ne peut pas proposer une pose hors butées.
+
+\paragraph{Algorithme.} \fichier{scipy.optimize.least\_squares} avec la méthode \emph{Trust Region Reflective}
+(\texttt{trf}), conçue pour les moindres carrés non linéaires avec bornes. À chaque itération, elle linéarise
+$\vect r(\vect x)$ (le vecteur des 6 résidus) avec la jacobienne $J$, estimée par différences finies, et résout
+\begin{equation}
+  \min_{\vect\delta}\ \|\vect r+J\vect\delta\|^2\quad\text{sous}\quad\|\vect\delta\|\le\Delta,
+\end{equation}
+dans une « région de confiance » de rayon $\Delta$ qui grandit si le pas améliore $F$ et rétrécit sinon. Les bornes
+sont gérées par réflexion sur les faces de la boîte. Comme $F$ n'est pas convexe (plusieurs configurations
+« coude haut / coude bas »), on lance le solveur depuis plusieurs points de départ : la pose actuelle, puis une
+grille de $36$ poses autour de l'azimut de la cible. On garde le meilleur, et on s'arrête dès qu'une solution exacte
+($F<10^{-8}$) est trouvée. Pour l'azimut, vu du dessus, $+$pas fait tourner la base dans le sens horaire, donc
+$q_{\text{base}}\approx-\operatorname{atan2}(y,x)$. Le résultat est \emph{déterministe}.
+
+\input{build/code_ik.tex}
+\source{\srcIk}
+
+\subsection{Le roll : tourner les mâchoires vers $\vect u$}\label{sec:roll}
+Les quatre premiers servos étant fixés, prenons le repère de pince pour un roll quelconque $r_0$ : axes
+$\vect x_0,\vect y_0,\vect z$. Tourner le roll d'un angle $\varphi$ fait tourner ce repère autour de $\vect z$
+(Rodrigues, avec $\vect x_0\perp\vect z$) :
+\begin{equation}
+  \vect x(\varphi)=\cos\varphi\;\vect x_0+\sin\varphi\;\vect y_0 .
+\end{equation}
+On veut $\vect x(\varphi)=\vect u'$, où $\vect u'$ est la cible $\vect u$ projetée dans le plan perpendiculaire à
+$\vect z$ puis normalisée (comme (\ref{eq:gs}) ; utile si la direction obtenue diffère un peu de la cible). En
+décomposant $\vect u'$ sur la base $(\vect x_0,\vect y_0)$ de ce plan :
+\begin{equation}
+  \varphi=\operatorname{atan2}\big(\vect u'\cdot\vect y_0,\ \vect u'\cdot\vect x_0\big),\qquad
+  \text{roll}=r_0+\varphi\cdot\frac{4096}{2\pi}.
+\end{equation}
+Aucune itération : c'est exact et instantané.
+
+\paragraph{Les butées du roll.} Le servo~5 ne fait pas un tour complet : ta calibration l'autorise sur
+\rollPlage~pas (avec la marge), il reste une zone morte d'environ \rollMort$^\circ$. Un même $\varphi$ correspond à
+roll, roll$\,\pm4096$ : on garde celui qui est dans les limites. Si aucun ne l'est, $\vect u$ est demandé dans la zone
+morte : on prend la limite la plus proche (sur le cercle) et l'écart restant est signalé. Le mouvement vers ce roll
+se fait ensuite en pas, donc du côté où il n'y a pas de butée (une boîte est convexe : section~\ref{sec:traj}).
+
+\input{build/code_roll.tex}
+\source{\srcRoll}
+
+\paragraph{Critère « atteignable ».} Écart de position $\le3$~mm, écart de direction $\le8^\circ$ \textbf{et} écart de
+rotation des mâchoires $\le8^\circ$. L'écart de rotation est l'angle entre $\vect u$ obtenu et $\vect u$ cible
+projeté dans le plan perpendiculaire à $\vect d$, pour ne pas compter deux fois l'erreur de direction. Sinon, le
+rapport donne la raison : hors de portée, direction impossible pour ce bras, ou roll dans la zone morte.
+Une cible à 6 valeurs (sans $\vect u$) reste acceptée : le roll est alors celui de la pose de départ.
+
+\subsection{Validation}
+\begin{table}[H]
+\centering
+\begin{tabular}{lr}
+\toprule
+Cibles du dataset résolues (sans pose de départ) & \ikAtteint/100\\
+Écart de position maximal & \ikPosMax~mm\\
+Écart de direction maximal & \ikDirMax$^\circ$\\
+Écart de rotation des mâchoires maximal & \ikRotMax$^\circ$\\
+Écart maximal avec les vrais pas (servos 1--4) & \ikPasMax~pas\\
+Écart maximal avec le vrai roll (servo 5) & \ikRollMax~pas\\
+Temps moyen d'une IK « à froid » & \ikTemps~s\\
+\midrule
+Cibles bruitées ($\sigma=10$~mm, $\approx3^\circ$) atteignables & \bruitAtteint/\bruitN\\
+Écart médian : position / direction / rotation & \bruitPosMed~mm / \bruitDirMed$^\circ$ / \bruitRotMed$^\circ$\\
+\bottomrule
+\end{tabular}
+\caption{L'IK retrouve exactement les poses réelles, roll compris (la solution est unique dans les butées). Sur
+une cible bruitée, la position est atteinte exactement, la direction au plus proche (degré de liberté manquant), et
+la rotation exactement à la projection près.}
+\end{table}
+\begin{figure}[H]
+  \centering\includegraphics[width=\linewidth]{build/fig_ik.pdf}
+  \caption{(a) Pas trouvés par l'IK contre pas réels, pour les 100 prises et les 5 servos : tous sur la diagonale.
+  (b) Écart de direction résiduel pour des cibles bruitées.}
+\end{figure}
+
+%=====================================================================================================
+\section{Collision avec la table}
+\subsection{Un calcul exact}
+On veut savoir si le bras, pince ouverte, passe sous le plan de la table $z=z_{\text{table}}$. Chaque pièce est un
+polyèdre (le maillage STL). La hauteur $z$ est une fonction \emph{linéaire} de la position. Or le minimum d'une
+fonction linéaire sur un polyèdre est atteint en un de ses sommets. Il suffit donc de placer \textbf{tous les
+sommets} (\nSommets\ au total) par la cinématique directe complète, y compris la mâchoire mobile à l'angle d'ouverture
+demandé, et de prendre le plus bas :
+\begin{equation}
+  z_{\min}(\vect q)=\min_{\ell\ \neq\ \text{base}}\ \min_{\vect v\in\mathcal V_\ell}\big(T_\ell(\vect q)\,\vect v\big)_z,
+  \qquad \text{garde}=z_{\min}-z_{\text{table}} .
+\end{equation}
+Le plan de la table est le dessous de la base : $z_{\text{table}}=\zTable$~mm. Il y a contact si la garde est
+inférieure à la marge (3~mm par défaut). Une vérification prend environ 2~ms.
+
+\input{build/code_zmin.tex}
+\source{\srcZmin}
+
+\subsection{Pince ouverte à $60^\circ$ et roll}
+L'ouverture est mesurée depuis la pince fermée, c'est-à-dire la butée basse de ta calibration :
+\pinceFermee~pas, d'où $\pinceFermee+60\cdot\frac{4096}{360}=\pinceOuverte$~pas. Le roll est celui que donne
+$\vect u$ (section~\ref{sec:roll}). Si la pince ouverte touche la table avec ce roll, le plan est \textbf{refusé} : on
+ne tourne pas les mâchoires dans ton dos. L'option \fichier{roll\_libre=True} autorise à essayer les rolls voisins
+($\pm15^\circ,\pm30^\circ,\dots$) et à retenir le plus proche qui dégage (c'est aussi le comportement pour une cible
+sans $\vect u$).
+
+\begin{figure}[H]
+  \centering\includegraphics[width=0.65\linewidth]{build/fig_table.pdf}
+  \caption{Garde au-dessus de la table aux 100 poses de saisie réelles. Le modèle donne \gardeNeg\ pose(s)
+  légèrement sous la table (minimum \gardeMin~mm) alors que le vrai bras y était : l'incertitude du modèle est de
+  quelques millimètres (milieux connus à $\pm3^\circ$), d'où une marge par défaut de 3~mm, réglable.}
+\end{figure}
+
+%=====================================================================================================
+\section{Trajectoire}\label{sec:traj}
+\subsection{Le profil « minimum jerk »}
+Pour aller d'une valeur $a$ à une valeur $b$ en un temps $T$, le mouvement le plus doux minimise
+l'intégrale du carré du \emph{jerk} (la dérivée de l'accélération) :
+\begin{equation}
+  \min_{x(\cdot)}\int_0^T \dddot x(t)^2\,dt,\qquad x(0)=a,\ x(T)=b,\ \dot x=\ddot x=0\ \text{aux deux bouts}.
+\end{equation}
+Les équations d'Euler--Lagrange donnent $x^{(6)}=0$ : $x$ est un polynôme de degré 5. Les six conditions aux
+limites fixent ses coefficients :
+\begin{equation}
+  x(t)=a+s(\tau)\,(b-a),\qquad s(\tau)=10\tau^3-15\tau^4+6\tau^5,\quad \tau=t/T .
+\end{equation}
+La vitesse $s'(\tau)=30\tau^2(1-\tau)^2$ est maximale en $\tau=\tfrac12$ et vaut $1{,}875$. Pour qu'aucun servo
+ne dépasse $V_{\max}=400$ pas/s, on prend donc
+\begin{equation}
+  T=1{,}875\,\frac{\max_i|b_i-a_i|}{V_{\max}} .
+\end{equation}
+Tous les servos partent et arrivent ensemble : c'est un mouvement coordonné.
+
+\begin{figure}[H]
+  \centering\includegraphics[width=\linewidth]{build/fig_minjerk.pdf}
+  \caption{Position, vitesse et accélération normalisées du profil minimum jerk : départ et arrivée sans à-coup.}
+\end{figure}
+
+\input{build/code_minjerk.tex}
+\source{\srcMinjerk}
+\input{build/code_articulaire.tex}
+\source{\srcArticulaire}
+
+\subsection{La descente en ligne droite}
+Depuis l'origine (bras replié), une ligne droite jusqu'à la cible n'a pas de sens : le bras doit d'abord se déplier.
+Le plan est donc :
+\begin{enumerate}
+  \item \textbf{ouvrir} la pince ;
+  \item \textbf{approche} articulaire minimum jerk jusqu'au point $\vect p_a=\vect p-60\,\vect d$, situé 60~mm
+        en arrière de la cible \emph{le long de l'axe de la pince}. Si ce point est hors de portée, on essaie 40
+        puis 20~mm ;
+  \item \textbf{descente en ligne droite} de $\vect p_a$ à $\vect p$, direction de pince constante :
+        $\vect p(t)=\vect p_a+s(\tau)(\vect p-\vect p_a)$, une IK tous les $\Delta t=50$~ms, en partant chaque
+        fois de la solution précédente (continuité). Un saut de plus de 40~pas entre deux points signale un
+        changement de configuration : la ligne est alors refusée et le segment repasse en articulaire. Le roll
+        tourne pendant l'approche (de sa valeur de départ à celle calculée depuis $\vect u$), puis reste
+        \emph{fixé} pendant toute la descente : les mâchoires arrivent orientées et ne tournent plus près de l'objet ;
+  \item serrage, puis \textbf{remontée} par la même droite, et \textbf{retour} articulaire à l'origine.
+\end{enumerate}
+Chaque point de chaque segment est vérifié (butées et table). Si la pose de départ est elle-même hors limites, on
+accepte d'y revenir mais jamais de s'en éloigner. C'est le cas de ton origine, où le servo~4 est à 893 pour une
+limite de 906.
+
+\paragraph{Entre deux points, aucune butée n'est franchie.} Les poses sont interpolées en pas,
+$\vect x(s)=\vect a+s(\vect b-\vect a)$, et la zone permise est une boîte $\prod_i[\ell_i,u_i]$, qui est
+\emph{convexe} : si $\vect a$ et $\vect b$ y sont, tout le segment y est. Un servo en mode position va de sa position
+à sa consigne sur l'échelle $0\dots4095$, sans faire le tour par l'autre côté. C'est essentiel pour le roll, qui
+ne fait pas un tour complet.
+
+\input{build/code_lineaire.tex}
+\source{\srcLineaire}
+
+\paragraph{Sur les 100 prises du dataset} (départ et retour à l'origine) : \planOk/100 saisies planifiables, dont
+\planLigne\ avec une descente en ligne droite. Durée médiane \planDuree~s. Refus : \planRefus.
+
+%=====================================================================================================
+\section{Exécution sur les servos}
+\subsection{Envoyer une trajectoire}
+Le bus série (un seul thread y a accès) reçoit une pose toutes les $\Delta t=50$~ms. Pour que tous les servos
+arrivent ensemble au point suivant, et que la ligne droite reste droite, la vitesse de consigne de chacun est
+\begin{equation}
+  v_i=\frac{|\text{pas}_i^{(k+1)}-\text{pas}_i^{(k)}|}{\Delta t}.
+\end{equation}
+La rampe d'accélération interne des servos est mise à zéro pendant la trajectoire : c'est le profil planifié, déjà
+doux, qui impose le mouvement. Un arrêt d'urgence interrompt la boucle immédiatement.
+
+\input{build/code_consignes.tex}
+\source{\srcConsignes}
+\input{build/code_suivre.tex}
+\source{\srcSuivre}
+
+\subsection{Serrer « jusqu'à une résistance $x$ »}
+\begin{encadre}
+\textbf{Comment réagit le moteur.} Le STS3215 est \emph{asservi en position} : son électronique calcule
+l'écart $e=\text{consigne}-\text{position}$ et applique un couple à peu près proportionnel,
+$\tau\approx K_p\,e$, plafonné par la limite de couple. Sans obstacle, la position rattrape la consigne et
+$e\to0$. Contre un objet, la mâchoire s'arrête mais la consigne continue : $e$ grandit, le couple aussi, et la
+\emph{charge} que lit le servo (registre 60, en \% du maximum) monte. Comme la largeur de l'objet change à chaque
+fois, l'angle de fermeture ne peut pas être fixé à l'avance. On le découvre en mesurant la charge.
+\end{encadre}
+
+L'algorithme \fichier{pincer} :
+\begin{enumerate}
+  \item toutes les 50~ms, la consigne descend de 6~pas (fermeture lente) ;
+  \item \textbf{contact} si la charge atteint le seuil $x$ (30~\% par défaut), ou si l'écart consigne $-$ position
+        dépasse 40~pas (objet qui bloque même si la charge est mal lue) ;
+  \item au contact, la consigne finale vaut la position mesurée moins 12~pas. L'écart reste alors \emph{constant},
+        et la force de serrage aussi ($\tau\approx K_p\cdot12$), quelle que soit la largeur de l'objet ;
+  \item sans objet, la pince se ferme jusqu'à sa butée.
+\end{enumerate}
+Un seuil ou un serrage plus grand donne plus de force, mais aussi plus de courant (jusqu'à $2{,}7$~A en blocage)
+et plus de chaleur. Au-delà, la protection de surcharge du servo coupe le couple. Le registre de limite de couple
+(48 dans la table LeRobot) permettrait de plafonner la force matériellement, mais il n'a pas été vérifié sur ce
+bras : il n'est pas utilisé.
+
+\input{build/code_pincer.tex}
+\source{\srcPincer}
+
+\subsection{Séquence complète et validation en simulation}
+\fichier{saisir} enchaîne : planifier (sans bouger) $\to$ ouvrir $\to$ approche $\to$ descente $\to$ pincer
+$\to$ remontée $\to$ retour à l'origine $\to$ attente de 3~s $\to$ relâchement de tous les servos. Si la cible
+n'est pas atteignable, le bras ne bouge pas. Le simulateur de la station utilise les butées du modèle 3D. Il place
+un objet entre les mâchoires, modélisé par une raideur linéaire : la charge vaut $0{,}6\,\%$ par pas d'écart.
+
+\begin{figure}[H]
+  \centering\includegraphics[width=\linewidth]{build/fig_simulation.pdf}
+  \caption{Saisie simulée de la prise \fichier{prise\_0050}. (a) Écart de la position réelle (mesurée pendant le
+  mouvement) à la droite théorique : \lignePoints\ points, au plus \ligneMax~mm. (b) Serrage : la mâchoire s'arrête
+  sur l'objet (pointillés à 1750 pas) et la fermeture s'arrête quand la charge atteint le seuil
+  (\simRaison). Consigne finale \simConsigne, position \simPos, charge maintenue \simCharge~\%.}
+\end{figure}
+\begin{figure}[H]
+  \centering\includegraphics[width=\linewidth]{build/fig_profils.pdf}
+  \caption{Positions des six servos pendant toute la saisie simulée (\simDuree~s) : ouverture, approche, descente,
+  serrage, remontée, retour à l'origine, puis relâchement.}
+\end{figure}
+
+%=====================================================================================================
+\section{Organisation du code et bibliothèques}
+\begin{table}[H]
+\centering\small
+\begin{tabular}{p{6.0cm}p{10.4cm}}
+\toprule
+Fichier & Rôle\\
+\midrule
+\fichier{ml\_pince/modele\_bras.py} & modèle du bras : URDF, STL, milieux, (\ref{eq:pasq}), (\ref{eq:fk}), cible
+$[\vect p,\vect d,\vect u]$, Gram-Schmidt (\ref{eq:gs})\\
+\fichier{ik/cinematique\_inverse.py} & \fichier{ik()} : moindres carrés sous bornes (\ref{eq:ls}), multi-départs ;
+\fichier{roll\_pour\_u()} : roll par formule directe\\
+\fichier{ik/collisions.py} & cinématique directe de \emph{tous} les liens, garde au-dessus de la table\\
+\fichier{ik/trajectoire.py} & minimum jerk, ligne droite, plan complet \fichier{planifier\_saisie}\\
+\fichier{ml\_pince/station/station.py} & \fichier{BusStation} (consignes), \fichier{suivre}, \fichier{pincer}, \fichier{saisir}\\
+\fichier{ml\_pince/station/simulation\_modele.py} & servos simulés aux butées du modèle 3D, objet dans la pince\\
+\fichier{ik/tests/test\_saisie\_sim.py} & test complet de la saisie en simulation\\
+\bottomrule
+\end{tabular}
+\caption{Fichiers du moteur. Les appels depuis ton code : \fichier{pipeline.planifier(pince)} (sans matériel)
+et \fichier{st = pipeline.station(); st.saisir(pince)} (bras réel).}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{p{3.6cm}p{10.9cm}}
+\toprule
+Bibliothèque & Utilisée pour\\
+\midrule
+\fichier{numpy} & toutes les matrices : cinématique directe vectorisée, sommets, trajectoires\\
+\fichier{scipy.optimize} & \fichier{least\_squares} (méthode \fichier{trf}) : l'IK sous bornes\\
+\fichier{xml.etree} (stdlib) & lecture de l'URDF (chaîne, origines, axes, limites)\\
+\fichier{pyserial} (via \fichier{collecte/}) & protocole des servos : écriture des consignes, lecture de la télémétrie\\
+\fichier{threading}, \fichier{queue} & un seul thread parle au bus ; les commandes passent par une file\\
+\fichier{PySide6} & fenêtre de la station (boutons Planifier, Saisir, Ouvrir, Pincer)\\
+\fichier{matplotlib}, \fichier{pygments} & ce document uniquement (figures, coloration du code)\\
+\bottomrule
+\end{tabular}
+\caption{Bibliothèques.}
+\end{table}
+
+%=====================================================================================================
+\section{Limites et points à vérifier sur le vrai bras}
+\begin{itemize}
+  \item Tout a été validé sur le dataset (IK, table) et \emph{en simulation} (exécution, serrage). Rien n'a encore
+        été exécuté sur le vrai bras.
+  \item Le modèle géométrique a une incertitude de quelques millimètres (milieux à $\pm3^\circ$) : garde la marge de
+        table, et commence avec des cibles du dataset.
+  \item L'origine du servo~4 (893) est sous sa limite (906) : le servo s'arrêtera environ 13~pas avant, soit environ $1^\circ$.
+  \item Le seuil de charge (30~\%) est à régler sur l'objet réel. Les unités de charge et de courant viennent de la
+        table LeRobot et n'ont pas été vérifiées.
+  \item Le roll vient de $\vect u$ prédit. Sur le dataset, \planOk~plans sur 100 passent avec le vrai roll
+        (\planOkLibre\ avec \fichier{roll\_libre=True}) : les refus sont des poses où le vrai bras se trouvait, ce que
+        le modèle juge à moins de 3~mm de la table. C'est la marge prudente du modèle, pas une vraie impossibilité.
+  \item Au relâchement final, le bras retombe sur ses butées et lâche l'objet.
+\end{itemize}
+
+\end{document}

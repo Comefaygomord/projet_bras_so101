@@ -1,0 +1,6 @@
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=174,stepnumber=1,frame=leftline,framerule=1.2pt,rulecolor=\color{gris},fontsize=\scriptsize,numbersep=6pt,xleftmargin=4mm]
+\PY{k}{def}\PY{+w}{ }\PY{n+nf}{pince\PYZus{}depuis\PYZus{}pas}\PY{p}{(}\PY{n}{pas}\PY{p}{)}\PY{p}{:}
+\PY{+w}{    }\PY{l+s+sd}{\PYZdq{}\PYZdq{}\PYZdq{}pas (N, 6) \PYZhy{}\PYZgt{} cible (N, 9) = [x, y, z (mm), dx, dy, dz, ux, uy, uz] (d et u unitaires, perpendiculaires).\PYZdq{}\PYZdq{}\PYZdq{}}
+    \PY{n}{T} \PY{o}{=} \PY{n}{fk\PYZus{}batch}\PY{p}{(}\PY{n}{np}\PY{o}{.}\PY{n}{atleast\PYZus{}2d}\PY{p}{(}\PY{n}{np}\PY{o}{.}\PY{n}{asarray}\PY{p}{(}\PY{n}{pas}\PY{p}{,} \PY{n+nb}{float}\PY{p}{)}\PY{p}{)}\PY{p}{)}
+    \PY{k}{return} \PY{n}{np}\PY{o}{.}\PY{n}{hstack}\PY{p}{(}\PY{p}{[}\PY{n}{T}\PY{p}{[}\PY{p}{:}\PY{p}{,} \PY{p}{:}\PY{l+m+mi}{3}\PY{p}{,} \PY{l+m+mi}{3}\PY{p}{]} \PY{o}{*} \PY{l+m+mi}{1000}\PY{p}{,} \PY{o}{\PYZhy{}}\PY{n}{T}\PY{p}{[}\PY{p}{:}\PY{p}{,} \PY{p}{:}\PY{l+m+mi}{3}\PY{p}{,} \PY{l+m+mi}{2}\PY{p}{]}\PY{p}{,} \PY{n}{T}\PY{p}{[}\PY{p}{:}\PY{p}{,} \PY{p}{:}\PY{l+m+mi}{3}\PY{p}{,} \PY{l+m+mi}{0}\PY{p}{]}\PY{p}{]}\PY{p}{)}
+\end{Verbatim}

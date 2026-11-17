@@ -1,0 +1,18 @@
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=55,stepnumber=1,frame=leftline,framerule=1.2pt,rulecolor=\color{gris},fontsize=\scriptsize,numbersep=6pt,xleftmargin=4mm]
+\PY{k}{def}\PY{+w}{ }\PY{n+nf}{segment\PYZus{}lineaire}\PY{p}{(}\PY{n}{p\PYZus{}a}\PY{p}{,} \PY{n}{p\PYZus{}b}\PY{p}{,} \PY{n}{d}\PY{p}{,} \PY{n}{depart\PYZus{}pas}\PY{p}{,} \PY{n}{limites}\PY{p}{,} \PY{n}{v}\PY{o}{=}\PY{n}{V\PYZus{}LIGNE}\PY{p}{,} \PY{n}{dt}\PY{o}{=}\PY{n}{DT}\PY{p}{)}\PY{p}{:}
+\PY{+w}{    }\PY{l+s+sd}{\PYZdq{}\PYZdq{}\PYZdq{}Ligne droite p\PYZus{}a \PYZhy{}\PYZgt{} p\PYZus{}b, direction d constante. Renvoie (poses, None) ou (None, raison).\PYZdq{}\PYZdq{}\PYZdq{}}
+    \PY{n}{p\PYZus{}a}\PY{p}{,} \PY{n}{p\PYZus{}b} \PY{o}{=} \PY{n}{np}\PY{o}{.}\PY{n}{asarray}\PY{p}{(}\PY{n}{p\PYZus{}a}\PY{p}{,} \PY{n+nb}{float}\PY{p}{)}\PY{p}{,} \PY{n}{np}\PY{o}{.}\PY{n}{asarray}\PY{p}{(}\PY{n}{p\PYZus{}b}\PY{p}{,} \PY{n+nb}{float}\PY{p}{)}
+    \PY{n}{L} \PY{o}{=} \PY{n}{np}\PY{o}{.}\PY{n}{linalg}\PY{o}{.}\PY{n}{norm}\PY{p}{(}\PY{n}{p\PYZus{}b} \PY{o}{\PYZhy{}} \PY{n}{p\PYZus{}a}\PY{p}{)}
+    \PY{n}{T} \PY{o}{=} \PY{n+nb}{max}\PY{p}{(}\PY{l+m+mf}{1.875} \PY{o}{*} \PY{n}{L} \PY{o}{/} \PY{n}{v}\PY{p}{,} \PY{l+m+mi}{2} \PY{o}{*} \PY{n}{dt}\PY{p}{)}
+    \PY{n}{s} \PY{o}{=} \PY{n}{min\PYZus{}jerk}\PY{p}{(}\PY{n+nb}{int}\PY{p}{(}\PY{n}{np}\PY{o}{.}\PY{n}{ceil}\PY{p}{(}\PY{n}{T} \PY{o}{/} \PY{n}{dt}\PY{p}{)}\PY{p}{)} \PY{o}{+} \PY{l+m+mi}{1}\PY{p}{)}
+    \PY{n}{poses}\PY{p}{,} \PY{n}{prec} \PY{o}{=} \PY{p}{[}\PY{p}{]}\PY{p}{,} \PY{n+nb}{list}\PY{p}{(}\PY{n}{depart\PYZus{}pas}\PY{p}{)}
+    \PY{k}{for} \PY{n}{si} \PY{o+ow}{in} \PY{n}{s}\PY{p}{:}
+        \PY{n}{r} \PY{o}{=} \PY{n}{ik}\PY{p}{(}\PY{n}{np}\PY{o}{.}\PY{n}{r\PYZus{}}\PY{p}{[}\PY{n}{p\PYZus{}a} \PY{o}{+} \PY{n}{si} \PY{o}{*} \PY{p}{(}\PY{n}{p\PYZus{}b} \PY{o}{\PYZhy{}} \PY{n}{p\PYZus{}a}\PY{p}{)}\PY{p}{,} \PY{n}{d}\PY{p}{]}\PY{p}{,} \PY{n}{limites}\PY{p}{,} \PY{n}{depart\PYZus{}pas}\PY{o}{=}\PY{n}{prec}\PY{p}{,} \PY{n}{seulement\PYZus{}depart}\PY{o}{=}\PY{k+kc}{True}\PY{p}{)}
+        \PY{k}{if} \PY{o+ow}{not} \PY{n}{r}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{atteignable}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]}\PY{p}{:}
+            \PY{k}{return} \PY{k+kc}{None}\PY{p}{,} \PY{l+s+sa}{f}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{ligne droite impossible à }\PY{l+s+si}{\PYZob{}}\PY{n}{si}\PY{+w}{ }\PY{o}{*}\PY{+w}{ }\PY{n}{L}\PY{l+s+si}{:}\PY{l+s+s2}{.0f}\PY{l+s+si}{\PYZcb{}}\PY{l+s+s2}{ mm : }\PY{l+s+si}{\PYZob{}}\PY{n}{r}\PY{p}{[}\PY{l+s+s1}{\PYZsq{}}\PY{l+s+s1}{raison}\PY{l+s+s1}{\PYZsq{}}\PY{p}{]}\PY{l+s+si}{\PYZcb{}}\PY{l+s+s2}{\PYZdq{}}
+        \PY{k}{if} \PY{n}{np}\PY{o}{.}\PY{n}{abs}\PY{p}{(}\PY{n}{np}\PY{o}{.}\PY{n}{array}\PY{p}{(}\PY{n}{r}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{pas}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]}\PY{p}{[}\PY{p}{:}\PY{l+m+mi}{4}\PY{p}{]}\PY{p}{)} \PY{o}{\PYZhy{}} \PY{n}{prec}\PY{p}{[}\PY{p}{:}\PY{l+m+mi}{4}\PY{p}{]}\PY{p}{)}\PY{o}{.}\PY{n}{max}\PY{p}{(}\PY{p}{)} \PY{o}{\PYZgt{}} \PY{n}{SAUT\PYZus{}MAX}\PY{p}{:}
+            \PY{k}{return} \PY{k+kc}{None}\PY{p}{,} \PY{l+s+sa}{f}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{ligne droite : saut d}\PY{l+s+s2}{\PYZsq{}}\PY{l+s+s2}{articulation à }\PY{l+s+si}{\PYZob{}}\PY{n}{si}\PY{+w}{ }\PY{o}{*}\PY{+w}{ }\PY{n}{L}\PY{l+s+si}{:}\PY{l+s+s2}{.0f}\PY{l+s+si}{\PYZcb{}}\PY{l+s+s2}{ mm (changement de configuration)}\PY{l+s+s2}{\PYZdq{}}
+        \PY{n}{poses}\PY{o}{.}\PY{n}{append}\PY{p}{(}\PY{n}{r}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{pas}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]}\PY{p}{)}
+        \PY{n}{prec} \PY{o}{=} \PY{n}{r}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{pas}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]}
+    \PY{k}{return} \PY{n}{poses}\PY{p}{,} \PY{k+kc}{None}
+\end{Verbatim}

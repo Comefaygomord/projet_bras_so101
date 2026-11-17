@@ -1,0 +1,6 @@
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=80,stepnumber=1,frame=leftline,framerule=1.2pt,rulecolor=\color{gris},fontsize=\scriptsize,numbersep=6pt,xleftmargin=4mm]
+\PY{k}{def}\PY{+w}{ }\PY{n+nf}{\PYZus{}cmd\PYZus{}consignes}\PY{p}{(}\PY{n+nb+bp}{self}\PY{p}{,} \PY{n}{pose}\PY{p}{,} \PY{n}{vitesses}\PY{p}{)}\PY{p}{:}
+    \PY{k}{for} \PY{n}{i}\PY{p}{,} \PY{n}{p} \PY{o+ow}{in} \PY{n}{pose}\PY{o}{.}\PY{n}{items}\PY{p}{(}\PY{p}{)}\PY{p}{:}
+        \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{bus}\PY{o}{.}\PY{n}{set\PYZus{}goal}\PY{p}{(}\PY{n+nb}{int}\PY{p}{(}\PY{n}{i}\PY{p}{)}\PY{p}{,} \PY{n+nb}{int}\PY{p}{(}\PY{n+nb}{round}\PY{p}{(}\PY{n}{p}\PY{p}{)}\PY{p}{)}\PY{p}{,} \PY{n+nb}{int}\PY{p}{(}\PY{n+nb}{max}\PY{p}{(}\PY{l+m+mi}{1}\PY{p}{,} \PY{n+nb}{min}\PY{p}{(}\PY{l+m+mi}{3000}\PY{p}{,} \PY{n}{vitesses}\PY{o}{.}\PY{n}{get}\PY{p}{(}\PY{n}{i}\PY{p}{,} \PY{l+m+mi}{0}\PY{p}{)}\PY{p}{)}\PY{p}{)}\PY{p}{)}\PY{p}{)}
+    \PY{k}{return} \PY{k+kc}{True}
+\end{Verbatim}

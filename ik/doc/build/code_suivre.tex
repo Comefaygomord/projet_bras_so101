@@ -1,0 +1,28 @@
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=262,stepnumber=1,frame=leftline,framerule=1.2pt,rulecolor=\color{gris},fontsize=\scriptsize,numbersep=6pt,xleftmargin=4mm]
+\PY{k}{def}\PY{+w}{ }\PY{n+nf}{suivre}\PY{p}{(}\PY{n+nb+bp}{self}\PY{p}{,} \PY{n}{poses}\PY{p}{,} \PY{n}{dt}\PY{o}{=}\PY{n}{DT}\PY{p}{,} \PY{n}{tolerance}\PY{o}{=}\PY{k+kc}{None}\PY{p}{,} \PY{n}{timeout\PYZus{}fin}\PY{o}{=}\PY{l+m+mf}{5.0}\PY{p}{)}\PY{p}{:}
+\PY{+w}{    }\PY{l+s+sd}{\PYZdq{}\PYZdq{}\PYZdq{}Envoie une suite de poses (listes de 6 pas) toutes les dt secondes. Vitesse de chaque servo entre 2 points :}
+\PY{l+s+sd}{    v\PYZus{}i = |Δpas\PYZus{}i| / dt, pour que tous arrivent ensemble (mouvement coordonné : la ligne droite reste droite).}
+\PY{l+s+sd}{    S\PYZsq{}arrête si arret\PYZus{}urgence(). Renvoie \PYZob{}fini, pose, ecart\PYZus{}max\PYZus{}pas\PYZcb{}.\PYZdq{}\PYZdq{}\PYZdq{}}
+    \PY{k}{if} \PY{o+ow}{not} \PY{n}{poses}\PY{p}{:}
+        \PY{k}{return} \PY{p}{\PYZob{}}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{fini}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:} \PY{k+kc}{True}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{pose}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{pose}\PY{p}{(}\PY{p}{)}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{ecart\PYZus{}max\PYZus{}pas}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:} \PY{l+m+mi}{0}\PY{p}{\PYZcb{}}
+    \PY{n}{prec} \PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{pose}\PY{p}{(}\PY{p}{)}
+    \PY{n}{t} \PY{o}{=} \PY{n}{time}\PY{o}{.}\PY{n}{perf\PYZus{}counter}\PY{p}{(}\PY{p}{)}
+    \PY{k}{for} \PY{n}{p} \PY{o+ow}{in} \PY{n}{poses}\PY{p}{:}
+        \PY{k}{if} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}abandon}\PY{p}{:}
+            \PY{k}{return} \PY{p}{\PYZob{}}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{fini}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:} \PY{k+kc}{False}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{raison}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{arrêt d}\PY{l+s+s2}{\PYZsq{}}\PY{l+s+s2}{urgence}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{pose}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{pose}\PY{p}{(}\PY{p}{)}\PY{p}{\PYZcb{}}
+        \PY{n}{vit} \PY{o}{=} \PY{p}{\PYZob{}}\PY{n}{i}\PY{p}{:} \PY{n+nb}{abs}\PY{p}{(}\PY{n}{p}\PY{p}{[}\PY{n}{k}\PY{p}{]} \PY{o}{\PYZhy{}} \PY{p}{(}\PY{n}{prec}\PY{p}{[}\PY{n}{k}\PY{p}{]} \PY{k}{if} \PY{n}{prec}\PY{p}{[}\PY{n}{k}\PY{p}{]} \PY{o+ow}{is} \PY{o+ow}{not} \PY{k+kc}{None} \PY{k}{else} \PY{n}{p}\PY{p}{[}\PY{n}{k}\PY{p}{]}\PY{p}{)}\PY{p}{)} \PY{o}{/} \PY{n}{dt} \PY{k}{for} \PY{n}{k}\PY{p}{,} \PY{n}{i} \PY{o+ow}{in} \PY{n+nb}{enumerate}\PY{p}{(}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{ids}\PY{p}{)}\PY{p}{\PYZcb{}}
+        \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}attendre}\PY{p}{(}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{bus}\PY{o}{.}\PY{n}{submit}\PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{consignes}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{p}{\PYZob{}}\PY{n}{i}\PY{p}{:} \PY{n}{p}\PY{p}{[}\PY{n}{k}\PY{p}{]} \PY{k}{for} \PY{n}{k}\PY{p}{,} \PY{n}{i} \PY{o+ow}{in} \PY{n+nb}{enumerate}\PY{p}{(}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{ids}\PY{p}{)}\PY{p}{\PYZcb{}}\PY{p}{,} \PY{n}{vit}\PY{p}{)}\PY{p}{)}
+        \PY{n}{prec} \PY{o}{=} \PY{n}{p}
+        \PY{n}{t} \PY{o}{+}\PY{o}{=} \PY{n}{dt}
+        \PY{n}{time}\PY{o}{.}\PY{n}{sleep}\PY{p}{(}\PY{n+nb}{max}\PY{p}{(}\PY{l+m+mf}{0.0}\PY{p}{,} \PY{n}{t} \PY{o}{\PYZhy{}} \PY{n}{time}\PY{o}{.}\PY{n}{perf\PYZus{}counter}\PY{p}{(}\PY{p}{)}\PY{p}{)}\PY{p}{)}
+    \PY{n}{tol} \PY{o}{=} \PY{n}{tolerance} \PY{o+ow}{or} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{cfg}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{tolerance\PYZus{}origine\PYZus{}pas}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]}
+    \PY{n}{fin} \PY{o}{=} \PY{n}{time}\PY{o}{.}\PY{n}{time}\PY{p}{(}\PY{p}{)} \PY{o}{+} \PY{n}{timeout\PYZus{}fin}
+    \PY{k}{while} \PY{n}{time}\PY{o}{.}\PY{n}{time}\PY{p}{(}\PY{p}{)} \PY{o}{\PYZlt{}} \PY{n}{fin} \PY{o+ow}{and} \PY{o+ow}{not} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}abandon}\PY{p}{:}
+        \PY{n}{pos} \PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{pose}\PY{p}{(}\PY{p}{)}
+        \PY{k}{if} \PY{n+nb}{all}\PY{p}{(}\PY{n}{v} \PY{o+ow}{is} \PY{o+ow}{not} \PY{k+kc}{None} \PY{o+ow}{and} \PY{n+nb}{abs}\PY{p}{(}\PY{n}{v} \PY{o}{\PYZhy{}} \PY{n}{c}\PY{p}{)} \PY{o}{\PYZlt{}}\PY{o}{=} \PY{n}{tol} \PY{k}{for} \PY{n}{v}\PY{p}{,} \PY{n}{c} \PY{o+ow}{in} \PY{n+nb}{zip}\PY{p}{(}\PY{n}{pos}\PY{p}{,} \PY{n}{poses}\PY{p}{[}\PY{o}{\PYZhy{}}\PY{l+m+mi}{1}\PY{p}{]}\PY{p}{)}\PY{p}{)}\PY{p}{:}
+            \PY{k}{break}
+        \PY{n}{time}\PY{o}{.}\PY{n}{sleep}\PY{p}{(}\PY{l+m+mf}{0.05}\PY{p}{)}
+    \PY{n}{pos} \PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{pose}\PY{p}{(}\PY{p}{)}
+    \PY{k}{return} \PY{p}{\PYZob{}}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{fini}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:} \PY{o+ow}{not} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}abandon}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{pose}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:} \PY{n}{pos}\PY{p}{,}
+            \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{ecart\PYZus{}max\PYZus{}pas}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:} \PY{n+nb}{max}\PY{p}{(}\PY{n+nb}{abs}\PY{p}{(}\PY{n}{v} \PY{o}{\PYZhy{}} \PY{n}{c}\PY{p}{)} \PY{k}{for} \PY{n}{v}\PY{p}{,} \PY{n}{c} \PY{o+ow}{in} \PY{n+nb}{zip}\PY{p}{(}\PY{n}{pos}\PY{p}{,} \PY{n}{poses}\PY{p}{[}\PY{o}{\PYZhy{}}\PY{l+m+mi}{1}\PY{p}{]}\PY{p}{)} \PY{k}{if} \PY{n}{v} \PY{o+ow}{is} \PY{o+ow}{not} \PY{k+kc}{None}\PY{p}{)}\PY{p}{\PYZcb{}}
+\end{Verbatim}

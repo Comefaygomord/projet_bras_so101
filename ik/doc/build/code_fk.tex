@@ -1,0 +1,11 @@
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=163,stepnumber=1,frame=leftline,framerule=1.2pt,rulecolor=\color{gris},fontsize=\scriptsize,numbersep=6pt,xleftmargin=4mm]
+\PY{k}{def}\PY{+w}{ }\PY{n+nf}{fk\PYZus{}batch}\PY{p}{(}\PY{n}{pas}\PY{p}{)}\PY{p}{:}
+\PY{+w}{    }\PY{l+s+sd}{\PYZdq{}\PYZdq{}\PYZdq{}pas (N, 6) \PYZhy{}\PYZgt{} T (N, 4, 4) du repère gripper\PYZus{}link dans le repère base\PYZus{}link (m).\PYZdq{}\PYZdq{}\PYZdq{}}
+    \PY{n}{q} \PY{o}{=} \PY{n}{pas\PYZus{}vers\PYZus{}q}\PY{p}{(}\PY{n}{np}\PY{o}{.}\PY{n}{atleast\PYZus{}2d}\PY{p}{(}\PY{n}{pas}\PY{p}{)}\PY{p}{)}
+    \PY{n}{T} \PY{o}{=} \PY{n}{np}\PY{o}{.}\PY{n}{broadcast\PYZus{}to}\PY{p}{(}\PY{n}{np}\PY{o}{.}\PY{n}{eye}\PY{p}{(}\PY{l+m+mi}{4}\PY{p}{)}\PY{p}{,} \PY{p}{(}\PY{n+nb}{len}\PY{p}{(}\PY{n}{q}\PY{p}{)}\PY{p}{,} \PY{l+m+mi}{4}\PY{p}{,} \PY{l+m+mi}{4}\PY{p}{)}\PY{p}{)}\PY{o}{.}\PY{n}{copy}\PY{p}{(}\PY{p}{)}
+    \PY{k}{for} \PY{n}{nom}\PY{p}{,} \PY{n}{typ}\PY{p}{,} \PY{n}{T0}\PY{p}{,} \PY{n}{axe} \PY{o+ow}{in} \PY{n}{CHAINE}\PY{p}{:}
+        \PY{n}{T} \PY{o}{=} \PY{n}{T} \PY{o}{@} \PY{n}{T0}
+        \PY{k}{if} \PY{n}{typ} \PY{o}{==} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{revolute}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:}
+            \PY{n}{T} \PY{o}{=} \PY{n}{T} \PY{o}{@} \PY{n}{\PYZus{}rodrigues}\PY{p}{(}\PY{n}{axe}\PY{p}{,} \PY{n}{q}\PY{p}{[}\PY{p}{:}\PY{p}{,} \PY{n}{JOINTS}\PY{o}{.}\PY{n}{index}\PY{p}{(}\PY{n}{nom}\PY{p}{)}\PY{p}{]}\PY{p}{)}
+    \PY{k}{return} \PY{n}{T}
+\end{Verbatim}

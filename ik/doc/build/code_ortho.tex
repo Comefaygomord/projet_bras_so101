@@ -1,0 +1,11 @@
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=180,stepnumber=1,frame=leftline,framerule=1.2pt,rulecolor=\color{gris},fontsize=\scriptsize,numbersep=6pt,xleftmargin=4mm]
+\PY{k}{def}\PY{+w}{ }\PY{n+nf}{orthonormer}\PY{p}{(}\PY{n}{d}\PY{p}{,} \PY{n}{u}\PY{p}{)}\PY{p}{:}
+\PY{+w}{    }\PY{l+s+sd}{\PYZdq{}\PYZdq{}\PYZdq{}Gram\PYZhy{}Schmidt : d̂ = d/|d| ;  û = (u − (u·d̂) d̂) / |u − (u·d̂) d̂|.}
+\PY{l+s+sd}{    Une prédiction de réseau n\PYZsq{}est jamais exactement unitaire ni perpendiculaire : on garde la direction d telle}
+\PY{l+s+sd}{    quelle et on corrige u (la partie de u le long de d est retirée). Marche aussi en lot : d, u de forme (N, 3).\PYZdq{}\PYZdq{}\PYZdq{}}
+    \PY{n}{d} \PY{o}{=} \PY{n}{np}\PY{o}{.}\PY{n}{asarray}\PY{p}{(}\PY{n}{d}\PY{p}{,} \PY{n+nb}{float}\PY{p}{)}
+    \PY{n}{u} \PY{o}{=} \PY{n}{np}\PY{o}{.}\PY{n}{asarray}\PY{p}{(}\PY{n}{u}\PY{p}{,} \PY{n+nb}{float}\PY{p}{)}
+    \PY{n}{d} \PY{o}{=} \PY{n}{d} \PY{o}{/} \PY{p}{(}\PY{n}{np}\PY{o}{.}\PY{n}{linalg}\PY{o}{.}\PY{n}{norm}\PY{p}{(}\PY{n}{d}\PY{p}{,} \PY{n}{axis}\PY{o}{=}\PY{o}{\PYZhy{}}\PY{l+m+mi}{1}\PY{p}{,} \PY{n}{keepdims}\PY{o}{=}\PY{k+kc}{True}\PY{p}{)} \PY{o}{+} \PY{l+m+mf}{1e\PYZhy{}12}\PY{p}{)}
+    \PY{n}{u} \PY{o}{=} \PY{n}{u} \PY{o}{\PYZhy{}} \PY{p}{(}\PY{n}{u} \PY{o}{*} \PY{n}{d}\PY{p}{)}\PY{o}{.}\PY{n}{sum}\PY{p}{(}\PY{o}{\PYZhy{}}\PY{l+m+mi}{1}\PY{p}{,} \PY{n}{keepdims}\PY{o}{=}\PY{k+kc}{True}\PY{p}{)} \PY{o}{*} \PY{n}{d}
+    \PY{k}{return} \PY{n}{d}\PY{p}{,} \PY{n}{u} \PY{o}{/} \PY{p}{(}\PY{n}{np}\PY{o}{.}\PY{n}{linalg}\PY{o}{.}\PY{n}{norm}\PY{p}{(}\PY{n}{u}\PY{p}{,} \PY{n}{axis}\PY{o}{=}\PY{o}{\PYZhy{}}\PY{l+m+mi}{1}\PY{p}{,} \PY{n}{keepdims}\PY{o}{=}\PY{k+kc}{True}\PY{p}{)} \PY{o}{+} \PY{l+m+mf}{1e\PYZhy{}12}\PY{p}{)}
+\end{Verbatim}

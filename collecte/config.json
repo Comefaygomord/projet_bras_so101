@@ -1,0 +1,24 @@
+{
+  "port": "COM9",
+  "ids": [1, 2, 3, 4, 5, 6],
+  "frequence_lecture_hz": 20,
+
+  "camera_dessus": "msmf:1",
+  "camera_cote": 0,
+  "largeur": 640,
+  "hauteur": 480,
+
+  "dataset": "../dataset",
+  "calibration": "../bras/calibration_bras.json",
+
+  "vitesse_lente_pas_s": 400,
+  "acceleration": 20,
+  "tolerance_origine_pas": 25,
+  "delai_relachement_s": 1.0,
+  "etendue_max_pose_pas": 15,
+
+  "seuil_temperature_c": 55,
+  "seuil_courant_ma": 1500,
+  "seuil_camera_bougee": 12.0,
+  "seuil_ecart_plage_deg": 10.0
+}

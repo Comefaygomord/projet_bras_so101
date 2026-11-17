@@ -1,0 +1,14 @@
+# données : ajoutées plus tard (seulement les données prétraitées)
+dataset/
+dataset_ml/
+
+# Python
+__pycache__/
+*.pyc
+
+# LaTeX (fichiers intermédiaires ; les .pdf restent suivis)
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz

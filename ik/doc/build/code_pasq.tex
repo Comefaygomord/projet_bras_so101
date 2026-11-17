@@ -1,0 +1,5 @@
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=148,stepnumber=1,frame=leftline,framerule=1.2pt,rulecolor=\color{gris},fontsize=\scriptsize,numbersep=6pt,xleftmargin=4mm]
+\PY{k}{def}\PY{+w}{ }\PY{n+nf}{pas\PYZus{}vers\PYZus{}q}\PY{p}{(}\PY{n}{pas}\PY{p}{)}\PY{p}{:}
+\PY{+w}{    }\PY{l+s+sd}{\PYZdq{}\PYZdq{}\PYZdq{}pas (..., 6) \PYZhy{}\PYZgt{} angles URDF (..., 6) en rad.\PYZdq{}\PYZdq{}\PYZdq{}}
+    \PY{k}{return} \PY{p}{(}\PY{n}{np}\PY{o}{.}\PY{n}{asarray}\PY{p}{(}\PY{n}{pas}\PY{p}{,} \PY{n+nb}{float}\PY{p}{)} \PY{o}{\PYZhy{}} \PY{l+m+mi}{2048}\PY{p}{)} \PY{o}{*} \PY{n}{PAS\PYZus{}RAD} \PY{o}{+} \PY{n}{MILIEU\PYZus{}RAD}
+\end{Verbatim}

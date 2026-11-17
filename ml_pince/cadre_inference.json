@@ -1,0 +1,13 @@
+{
+  "description": "Cadre d'INFÉRENCE : coin haut-gauche (x, y) dans l'image brute 640×480 (taille fixe : pretraitement.json). filigrane = filigrane de synthèse À AJOUTER : W1 | W2 | les deux | aucun | auto (ajoute celui qui manque). Modifié par station/app_station.py.",
+  "dessus": [
+    232,
+    69
+  ],
+  "cote": [
+    119,
+    234
+  ],
+  "origine": "défini dans la station",
+  "filigrane": "auto"
+}

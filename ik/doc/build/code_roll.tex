@@ -1,0 +1,24 @@
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=71,stepnumber=1,frame=leftline,framerule=1.2pt,rulecolor=\color{gris},fontsize=\scriptsize,numbersep=6pt,xleftmargin=4mm]
+\PY{k}{def}\PY{+w}{ }\PY{n+nf}{roll\PYZus{}pour\PYZus{}u}\PY{p}{(}\PY{n}{pas6}\PY{p}{,} \PY{n}{u}\PY{p}{,} \PY{n}{limites}\PY{p}{)}\PY{p}{:}
+\PY{+w}{    }\PY{l+s+sd}{\PYZdq{}\PYZdq{}\PYZdq{}Roll (pas) qui amène l\PYZsq{}axe des mâchoires sur u, les 4 premiers servos de pas6 étant fixés.}
+\PY{l+s+sd}{    Renvoie (roll, erreur\PYZus{}deg) ; erreur \PYZgt{} 0 seulement si le roll voulu est hors des limites du servo 5.\PYZdq{}\PYZdq{}\PYZdq{}}
+    \PY{n}{T} \PY{o}{=} \PY{n}{fk\PYZus{}batch}\PY{p}{(}\PY{n}{np}\PY{o}{.}\PY{n}{asarray}\PY{p}{(}\PY{n}{pas6}\PY{p}{,} \PY{n+nb}{float}\PY{p}{)}\PY{p}{[}\PY{k+kc}{None}\PY{p}{]}\PY{p}{)}\PY{p}{[}\PY{l+m+mi}{0}\PY{p}{]}
+    \PY{n}{x0}\PY{p}{,} \PY{n}{y0}\PY{p}{,} \PY{n}{z} \PY{o}{=} \PY{n}{T}\PY{p}{[}\PY{p}{:}\PY{l+m+mi}{3}\PY{p}{,} \PY{l+m+mi}{0}\PY{p}{]}\PY{p}{,} \PY{n}{T}\PY{p}{[}\PY{p}{:}\PY{l+m+mi}{3}\PY{p}{,} \PY{l+m+mi}{1}\PY{p}{]}\PY{p}{,} \PY{n}{T}\PY{p}{[}\PY{p}{:}\PY{l+m+mi}{3}\PY{p}{,} \PY{l+m+mi}{2}\PY{p}{]}
+    \PY{n}{u} \PY{o}{=} \PY{n}{np}\PY{o}{.}\PY{n}{asarray}\PY{p}{(}\PY{n}{u}\PY{p}{,} \PY{n+nb}{float}\PY{p}{)}
+    \PY{n}{u} \PY{o}{=} \PY{n}{u} \PY{o}{\PYZhy{}} \PY{p}{(}\PY{n}{u} \PY{o}{@} \PY{n}{z}\PY{p}{)} \PY{o}{*} \PY{n}{z}                      \PY{c+c1}{\PYZsh{} projection dans le plan ⟂ d}
+    \PY{n}{n} \PY{o}{=} \PY{n}{np}\PY{o}{.}\PY{n}{linalg}\PY{o}{.}\PY{n}{norm}\PY{p}{(}\PY{n}{u}\PY{p}{)}
+    \PY{k}{if} \PY{n}{n} \PY{o}{\PYZlt{}} \PY{l+m+mf}{1e\PYZhy{}9}\PY{p}{:}                             \PY{c+c1}{\PYZsh{} u parallèle à d : aucune info de rotation \PYZhy{}\PYZgt{} on garde le roll}
+        \PY{k}{return} \PY{n+nb}{float}\PY{p}{(}\PY{n}{pas6}\PY{p}{[}\PY{l+m+mi}{4}\PY{p}{]}\PY{p}{)}\PY{p}{,} \PY{l+m+mf}{0.0}
+    \PY{n}{u} \PY{o}{=} \PY{n}{u} \PY{o}{/} \PY{n}{n}
+    \PY{n}{phi} \PY{o}{=} \PY{n}{np}\PY{o}{.}\PY{n}{arctan2}\PY{p}{(}\PY{n}{u} \PY{o}{@} \PY{n}{y0}\PY{p}{,} \PY{n}{u} \PY{o}{@} \PY{n}{x0}\PY{p}{)}         \PY{c+c1}{\PYZsh{} angle (rad) de x0 vers u autour de z\PYZus{}g}
+    \PY{n}{r} \PY{o}{=} \PY{n}{pas6}\PY{p}{[}\PY{l+m+mi}{4}\PY{p}{]} \PY{o}{+} \PY{n}{phi} \PY{o}{/} \PY{n}{PAS\PYZus{}RAD}
+    \PY{n}{lo}\PY{p}{,} \PY{n}{hi} \PY{o}{=} \PY{n}{limites}\PY{p}{[}\PY{l+m+mi}{5}\PY{p}{]}
+    \PY{n}{dedans} \PY{o}{=} \PY{p}{[}\PY{n}{r} \PY{o}{+} \PY{n}{k} \PY{o}{*} \PY{l+m+mi}{4096} \PY{k}{for} \PY{n}{k} \PY{o+ow}{in} \PY{p}{(}\PY{l+m+mi}{0}\PY{p}{,} \PY{o}{\PYZhy{}}\PY{l+m+mi}{1}\PY{p}{,} \PY{l+m+mi}{1}\PY{p}{)} \PY{k}{if} \PY{n}{lo} \PY{o}{\PYZlt{}}\PY{o}{=} \PY{n}{r} \PY{o}{+} \PY{n}{k} \PY{o}{*} \PY{l+m+mi}{4096} \PY{o}{\PYZlt{}}\PY{o}{=} \PY{n}{hi}\PY{p}{]}
+    \PY{k}{if} \PY{n}{dedans}\PY{p}{:}
+        \PY{k}{return} \PY{n+nb}{float}\PY{p}{(}\PY{n+nb}{min}\PY{p}{(}\PY{n}{dedans}\PY{p}{,} \PY{n}{key}\PY{o}{=}\PY{k}{lambda} \PY{n}{v}\PY{p}{:} \PY{n+nb}{abs}\PY{p}{(}\PY{n}{v} \PY{o}{\PYZhy{}} \PY{n}{pas6}\PY{p}{[}\PY{l+m+mi}{4}\PY{p}{]}\PY{p}{)}\PY{p}{)}\PY{p}{)}\PY{p}{,} \PY{l+m+mf}{0.0}
+    \PY{c+c1}{\PYZsh{} zone morte : limite la plus proche (sur le cercle) ; erreur = angle restant}
+    \PY{k}{def}\PY{+w}{ }\PY{n+nf}{dist}\PY{p}{(}\PY{n}{b}\PY{p}{)}\PY{p}{:}
+        \PY{k}{return} \PY{n+nb}{min}\PY{p}{(}\PY{p}{(}\PY{n}{r} \PY{o}{\PYZhy{}} \PY{n}{b}\PY{p}{)} \PY{o}{\PYZpc{}} \PY{l+m+mi}{4096}\PY{p}{,} \PY{p}{(}\PY{n}{b} \PY{o}{\PYZhy{}} \PY{n}{r}\PY{p}{)} \PY{o}{\PYZpc{}} \PY{l+m+mi}{4096}\PY{p}{)}
+    \PY{n}{best} \PY{o}{=} \PY{n+nb}{min}\PY{p}{(}\PY{p}{(}\PY{n}{lo}\PY{p}{,} \PY{n}{hi}\PY{p}{)}\PY{p}{,} \PY{n}{key}\PY{o}{=}\PY{n}{dist}\PY{p}{)}
+    \PY{k}{return} \PY{n+nb}{float}\PY{p}{(}\PY{n}{best}\PY{p}{)}\PY{p}{,} \PY{n+nb}{float}\PY{p}{(}\PY{n}{np}\PY{o}{.}\PY{n}{degrees}\PY{p}{(}\PY{n}{dist}\PY{p}{(}\PY{n}{best}\PY{p}{)} \PY{o}{*} \PY{n}{PAS\PYZus{}RAD}\PY{p}{)}\PY{p}{)}
+\end{Verbatim}

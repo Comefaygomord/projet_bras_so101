@@ -1,0 +1,39 @@
+\begin{Verbatim}[commandchars=\\\{\},numbers=left,firstnumber=295,stepnumber=1,frame=leftline,framerule=1.2pt,rulecolor=\color{gris},fontsize=\scriptsize,numbersep=6pt,xleftmargin=4mm]
+\PY{k}{def}\PY{+w}{ }\PY{n+nf}{pincer}\PY{p}{(}\PY{n+nb+bp}{self}\PY{p}{,} \PY{n}{seuil\PYZus{}charge\PYZus{}pct}\PY{o}{=}\PY{l+m+mf}{30.0}\PY{p}{,} \PY{n}{pas\PYZus{}par\PYZus{}cycle}\PY{o}{=}\PY{l+m+mi}{6}\PY{p}{,} \PY{n}{serrage\PYZus{}pas}\PY{o}{=}\PY{l+m+mi}{12}\PY{p}{,} \PY{n}{blocage\PYZus{}pas}\PY{o}{=}\PY{l+m+mi}{40}\PY{p}{,} \PY{n}{dt}\PY{o}{=}\PY{n}{DT}\PY{p}{,} \PY{n}{timeout\PYZus{}s}\PY{o}{=}\PY{l+m+mf}{10.0}\PY{p}{)}\PY{p}{:}
+\PY{+w}{    }\PY{l+s+sd}{\PYZdq{}\PYZdq{}\PYZdq{}Ferme la pince PROGRESSIVEMENT jusqu\PYZsq{}à sentir l\PYZsq{}objet, puis serre d\PYZsq{}un cran fixe.}
+
+\PY{l+s+sd}{    Le servo est asservi en POSITION : son couple ≈ Kp · (consigne − position), plafonné. Contre un objet,}
+\PY{l+s+sd}{    la position ne suit plus la consigne : l\PYZsq{}écart grandit, le couple et la CHARGE lue (registre 60, en \PYZpc{}) montent.}
+\PY{l+s+sd}{    Boucle (toutes les dt) : consigne −= pas\PYZus{}par\PYZus{}cycle ; contact si charge ≥ seuil\PYZus{}charge\PYZus{}pct OU si l\PYZsq{}écart}
+\PY{l+s+sd}{    consigne − position dépasse blocage\PYZus{}pas (objet qui bloque même si la charge est mal lue).}
+\PY{l+s+sd}{    Au contact : consigne finale = position mesurée − serrage\PYZus{}pas  \PYZhy{}\PYZgt{}  écart constant = force de serrage}
+\PY{l+s+sd}{    constante et modérée (un écart plus grand = plus de force, plus de courant, plus de chaleur).}
+\PY{l+s+sd}{    Sans objet : la pince se ferme jusqu\PYZsq{}à sa butée (limite de calibration).\PYZdq{}\PYZdq{}\PYZdq{}}
+    \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}abandon} \PY{o}{=} \PY{k+kc}{False}
+    \PY{n}{ferme} \PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{limites}\PY{p}{(}\PY{l+m+mi}{0}\PY{p}{)}\PY{p}{[}\PY{l+m+mi}{6}\PY{p}{]}\PY{p}{[}\PY{l+m+mi}{0}\PY{p}{]}
+    \PY{n}{t} \PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{bus}\PY{o}{.}\PY{n}{snapshot}\PY{p}{(}\PY{p}{)}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{telem}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]}\PY{p}{[}\PY{l+m+mi}{6}\PY{p}{]}
+    \PY{k}{if} \PY{n}{t} \PY{o+ow}{is} \PY{k+kc}{None}\PY{p}{:}
+        \PY{k}{raise} \PY{n+ne}{RuntimeError}\PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{pince non lue}\PY{l+s+s2}{\PYZdq{}}\PY{p}{)}
+    \PY{n}{consigne}\PY{p}{,} \PY{n}{t0}\PY{p}{,} \PY{n}{contact}\PY{p}{,} \PY{n}{raison} \PY{o}{=} \PY{n+nb}{float}\PY{p}{(}\PY{n}{t}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{pos}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]}\PY{p}{)}\PY{p}{,} \PY{n}{time}\PY{o}{.}\PY{n}{time}\PY{p}{(}\PY{p}{)}\PY{p}{,} \PY{k+kc}{False}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{butée fermée atteinte, pas d}\PY{l+s+s2}{\PYZsq{}}\PY{l+s+s2}{objet}\PY{l+s+s2}{\PYZdq{}}
+    \PY{k}{while} \PY{n}{consigne} \PY{o}{\PYZgt{}} \PY{n}{ferme} \PY{o+ow}{and} \PY{n}{time}\PY{o}{.}\PY{n}{time}\PY{p}{(}\PY{p}{)} \PY{o}{\PYZhy{}} \PY{n}{t0} \PY{o}{\PYZlt{}} \PY{n}{timeout\PYZus{}s} \PY{o+ow}{and} \PY{o+ow}{not} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}abandon}\PY{p}{:}
+        \PY{n}{consigne} \PY{o}{=} \PY{n+nb}{max}\PY{p}{(}\PY{n}{ferme}\PY{p}{,} \PY{n}{consigne} \PY{o}{\PYZhy{}} \PY{n}{pas\PYZus{}par\PYZus{}cycle}\PY{p}{)}
+        \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}attendre}\PY{p}{(}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{bus}\PY{o}{.}\PY{n}{submit}\PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{consignes}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{p}{\PYZob{}}\PY{l+m+mi}{6}\PY{p}{:} \PY{n}{consigne}\PY{p}{\PYZcb{}}\PY{p}{,} \PY{p}{\PYZob{}}\PY{l+m+mi}{6}\PY{p}{:} \PY{n}{pas\PYZus{}par\PYZus{}cycle} \PY{o}{/} \PY{n}{dt}\PY{p}{\PYZcb{}}\PY{p}{)}\PY{p}{)}
+        \PY{n}{time}\PY{o}{.}\PY{n}{sleep}\PY{p}{(}\PY{n}{dt}\PY{p}{)}
+        \PY{n}{t} \PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{bus}\PY{o}{.}\PY{n}{snapshot}\PY{p}{(}\PY{p}{)}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{telem}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]}\PY{p}{[}\PY{l+m+mi}{6}\PY{p}{]}
+        \PY{k}{if} \PY{n}{t} \PY{o+ow}{is} \PY{k+kc}{None}\PY{p}{:}
+            \PY{k}{continue}
+        \PY{k}{if} \PY{n+nb}{abs}\PY{p}{(}\PY{n}{t}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{charge}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]}\PY{p}{)} \PY{o}{\PYZgt{}}\PY{o}{=} \PY{n}{seuil\PYZus{}charge\PYZus{}pct}\PY{p}{:}
+            \PY{n}{contact}\PY{p}{,} \PY{n}{raison} \PY{o}{=} \PY{k+kc}{True}\PY{p}{,} \PY{l+s+sa}{f}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{charge }\PY{l+s+si}{\PYZob{}}\PY{n+nb}{abs}\PY{p}{(}\PY{n}{t}\PY{p}{[}\PY{l+s+s1}{\PYZsq{}}\PY{l+s+s1}{charge}\PY{l+s+s1}{\PYZsq{}}\PY{p}{]}\PY{p}{)}\PY{l+s+si}{:}\PY{l+s+s2}{.0f}\PY{l+s+si}{\PYZcb{}}\PY{l+s+s2}{ \PYZpc{} ≥ }\PY{l+s+si}{\PYZob{}}\PY{n}{seuil\PYZus{}charge\PYZus{}pct}\PY{l+s+si}{\PYZcb{}}\PY{l+s+s2}{ \PYZpc{}}\PY{l+s+s2}{\PYZdq{}}
+            \PY{k}{break}
+        \PY{k}{if} \PY{n}{consigne} \PY{o}{\PYZhy{}} \PY{n}{t}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{pos}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]} \PY{o}{\PYZgt{}} \PY{n}{blocage\PYZus{}pas}\PY{p}{:}
+            \PY{n}{contact}\PY{p}{,} \PY{n}{raison} \PY{o}{=} \PY{k+kc}{True}\PY{p}{,} \PY{l+s+sa}{f}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{pince bloquée (écart consigne − position }\PY{l+s+si}{\PYZob{}}\PY{n}{consigne}\PY{+w}{ }\PY{o}{\PYZhy{}}\PY{+w}{ }\PY{n}{t}\PY{p}{[}\PY{l+s+s1}{\PYZsq{}}\PY{l+s+s1}{pos}\PY{l+s+s1}{\PYZsq{}}\PY{p}{]}\PY{l+s+si}{:}\PY{l+s+s2}{.0f}\PY{l+s+si}{\PYZcb{}}\PY{l+s+s2}{ pas)}\PY{l+s+s2}{\PYZdq{}}
+            \PY{k}{break}
+    \PY{n}{pos} \PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{bus}\PY{o}{.}\PY{n}{snapshot}\PY{p}{(}\PY{p}{)}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{telem}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]}\PY{p}{[}\PY{l+m+mi}{6}\PY{p}{]}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{pos}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]}
+    \PY{n}{finale} \PY{o}{=} \PY{n+nb}{max}\PY{p}{(}\PY{n}{ferme}\PY{p}{,} \PY{n}{pos} \PY{o}{\PYZhy{}} \PY{n}{serrage\PYZus{}pas}\PY{p}{)} \PY{k}{if} \PY{n}{contact} \PY{k}{else} \PY{n}{ferme}
+    \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{\PYZus{}attendre}\PY{p}{(}\PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{bus}\PY{o}{.}\PY{n}{submit}\PY{p}{(}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{consignes}\PY{l+s+s2}{\PYZdq{}}\PY{p}{,} \PY{p}{\PYZob{}}\PY{l+m+mi}{6}\PY{p}{:} \PY{n}{finale}\PY{p}{\PYZcb{}}\PY{p}{,} \PY{p}{\PYZob{}}\PY{l+m+mi}{6}\PY{p}{:} \PY{l+m+mi}{200}\PY{p}{\PYZcb{}}\PY{p}{)}\PY{p}{)}
+    \PY{n}{time}\PY{o}{.}\PY{n}{sleep}\PY{p}{(}\PY{l+m+mf}{0.3}\PY{p}{)}
+    \PY{n}{t} \PY{o}{=} \PY{n+nb+bp}{self}\PY{o}{.}\PY{n}{bus}\PY{o}{.}\PY{n}{snapshot}\PY{p}{(}\PY{p}{)}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{telem}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]}\PY{p}{[}\PY{l+m+mi}{6}\PY{p}{]}
+    \PY{k}{return} \PY{p}{\PYZob{}}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{objet}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:} \PY{n}{contact}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{raison}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:} \PY{n}{raison}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{position\PYZus{}pas}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:} \PY{n}{t}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{pos}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{consigne\PYZus{}pas}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:} \PY{n}{finale}\PY{p}{,}
+            \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{charge\PYZus{}pct}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:} \PY{n}{t}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{charge}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]}\PY{p}{,} \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{courant\PYZus{}ma}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:} \PY{n}{t}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{courant}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]}\PY{p}{,}
+            \PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{ouverture\PYZus{}deg}\PY{l+s+s2}{\PYZdq{}}\PY{p}{:} \PY{n+nb}{round}\PY{p}{(}\PY{p}{(}\PY{n}{t}\PY{p}{[}\PY{l+s+s2}{\PYZdq{}}\PY{l+s+s2}{pos}\PY{l+s+s2}{\PYZdq{}}\PY{p}{]} \PY{o}{\PYZhy{}} \PY{n}{ferme}\PY{p}{)} \PY{o}{*} \PY{l+m+mi}{360} \PY{o}{/} \PY{l+m+mi}{4096}\PY{p}{,} \PY{l+m+mi}{1}\PY{p}{)}\PY{p}{\PYZcb{}}
+\end{Verbatim}
